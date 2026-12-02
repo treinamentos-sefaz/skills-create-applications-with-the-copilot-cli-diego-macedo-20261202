@@ -1,6 +1,6 @@
 const { spawnSync } = require('child_process');
 const path = require('path');
-const { add, subtract, multiply, divide } = require('../calculator');
+const { add, subtract, multiply, divide, modulo, exponentiate, squareRoot } = require('../calculator');
 
 const CLI = path.join(__dirname, '..', 'calculator.js');
 const run = (...args) => spawnSync('node', [CLI, ...args], { encoding: 'utf8' });
@@ -51,6 +51,58 @@ describe('division', () => {
   });
 });
 
+describe('modulo', () => {
+  test.each([
+    [10, 3, 1], [-10, 3, -1], [10, -3, 1],
+    [0, 3, 0], [6, 3, 0], [5.5, 2, 1.5],
+  ])('%s %% %s = %s', (a, b, expected) => {
+    expect(modulo(a, b)).toBe(expected);
+  });
+
+  test.each([0, -0])('divisor %s lança erro', b => {
+    expect(() => modulo(10, b)).toThrow('Módulo por zero');
+  });
+});
+
+describe('exponentiation', () => {
+  test.each([
+    [2, 3, 8], [2, 0, 1], [0, 0, 1], [0, 3, 0],
+    [2, -2, 0.25], [-2, 3, -8], [-2, 2, 4], [9, 0.5, 3],
+  ])('%s ** %s = %s', (a, b, expected) => {
+    expect(exponentiate(a, b)).toBe(expected);
+  });
+
+  test.each([[0, -1], [-1, 0.5], [2, 1024]])(
+    'potência inválida: %s ** %s', (a, b) => {
+      expect(() => exponentiate(a, b)).toThrow('resultado real e finito');
+    }
+  );
+});
+
+describe('square root', () => {
+  test.each([[9, 3], [0, 0], [0.25, 0.5], [2, Math.SQRT2]])(
+    'raiz de %s = %s', (a, expected) => {
+      expect(squareRoot(a)).toBeCloseTo(expected);
+    }
+  );
+
+  test('número negativo lança erro', () => {
+    expect(() => squareRoot(-1)).toThrow('número negativo');
+  });
+});
+
+describe('validação das novas operações', () => {
+  test.each([NaN, Infinity, -Infinity, '2', undefined, null])(
+    'rejeita operando inválido %s', value => {
+      expect(() => modulo(value, 2)).toThrow('números finitos');
+      expect(() => modulo(2, value)).toThrow('números finitos');
+      expect(() => exponentiate(value, 2)).toThrow('números finitos');
+      expect(() => exponentiate(2, value)).toThrow('números finitos');
+      expect(() => squareRoot(value)).toThrow('números finitos');
+    }
+  );
+});
+
 describe('CLI', () => {
   test.each([
     [['add', '2', '3'], '5'],
@@ -61,6 +113,16 @@ describe('CLI', () => {
     [['-', '10', '4'], '6'],
     [['x', '45', '2'], '90'],
     [['/', '20', '5'], '4'],
+    [['mod', '10', '3'], '1'],
+    [['%', '10', '3'], '1'],
+    [['modulo', '-10', '3'], '-1'],
+    [['pow', '2', '3'], '8'],
+    [['**', '2', '-2'], '0.25'],
+    [['^', '2', '3'], '8'],
+    [['exponentiate', '2', '3'], '8'],
+    [['exponentiation', '9', '0.5'], '3'],
+    [['sqrt', '9'], '3'],
+    [['squareRoot', '0.25'], '0.5'],
   ])('%j -> %s', (args, expected) => {
     const r = run(...args);
     expect(r.status).toBe(0);
@@ -74,7 +136,7 @@ describe('CLI', () => {
   });
 
   test('operação desconhecida', () => {
-    expect(run('pow', '2', '3').status).toBe(1);
+    expect(run('unknown', '2', '3').status).toBe(1);
   });
 
   test('operandos não numéricos', () => {
@@ -85,5 +147,27 @@ describe('CLI', () => {
 
   test('argumentos insuficientes', () => {
     expect(run('add', '2').status).toBe(1);
+  });
+
+  test.each([
+    [['mod', '1', '0'], /Módulo por zero/],
+    [['pow', '-1', '0.5'], /resultado real e finito/],
+    [['pow', '0', '-1'], /resultado real e finito/],
+    [['pow', '2', '1024'], /resultado real e finito/],
+    [['sqrt', '-1'], /número negativo/],
+    [['sqrt', 'abc'], /números/],
+    [['sqrt', 'Infinity'], /números finitos/],
+    [['mod', 'Infinity', '2'], /números finitos/],
+    [['pow', '2', 'Infinity'], /números finitos/],
+    [['sqrt'], /Uso:/],
+    [['sqrt', '9', '2'], /Uso:/],
+    [['mod', '2'], /Uso:/],
+    [['pow', '2'], /Uso:/],
+    [['toString', '2', '3'], /Uso:/],
+  ])('%j retorna erro', (args, message) => {
+    const r = run(...args);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toMatch(message);
   });
 });

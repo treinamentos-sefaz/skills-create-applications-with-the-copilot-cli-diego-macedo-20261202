@@ -1,6 +1,6 @@
 const { spawnSync } = require('child_process');
 const path = require('path');
-const { add, subtract, multiply, divide } = require('../calculator');
+const { add, subtract, multiply, divide, modulo, power, squareRoot } = require('../calculator');
 
 const CLI = path.join(__dirname, '..', 'calculator.js');
 const run = (...args) => spawnSync('node', [CLI, ...args], { encoding: 'utf8' });
@@ -51,6 +51,54 @@ describe('division', () => {
   });
 });
 
+describe('modulo', () => {
+  test.each([
+    [5, 2, 1],
+    [10, 3, 1],
+    [10, 5, 0],
+    [0, 3, 0],
+    [-10, 3, -1],
+    [10, -3, 1],
+    [5.5, 2, 1.5],
+  ])('%s %% %s = %s', (a, b, expected) => {
+    expect(modulo(a, b)).toBe(expected);
+  });
+
+  test.each([0, -0])('divisor %s lança erro', (b) => {
+    expect(() => modulo(10, b)).toThrow('Divisor zero não é permitido no módulo.');
+  });
+
+  test('0 % 0 lança erro', () => {
+    expect(() => modulo(0, 0)).toThrow('Divisor zero não é permitido no módulo.');
+  });
+});
+
+describe('power', () => {
+  test.each([
+    [2, 3, 8],
+    [5, 0, 1],
+    [0, 3, 0],
+    [-2, 3, -8],
+    [-2, 2, 4],
+    [2, -2, 0.25],
+    [9, 0.5, 3],
+  ])('%s elevado a %s = %s', (base, exponent, expected) => {
+    expect(power(base, exponent)).toBeCloseTo(expected);
+  });
+});
+
+describe('squareRoot', () => {
+  test.each([[16, 4], [25, 5], [0, 0], [0.25, 0.5], [2, Math.SQRT2]])(
+    'raiz de %s = %s', (n, expected) => {
+      expect(squareRoot(n)).toBeCloseTo(expected);
+    }
+  );
+
+  test.each([-16, -1, -0.25])('raiz de %s lança erro', (n) => {
+    expect(() => squareRoot(n)).toThrow('Raiz quadrada de números negativos não é permitida.');
+  });
+});
+
 describe('CLI', () => {
   test.each([
     [['add', '2', '3'], '5'],
@@ -61,6 +109,14 @@ describe('CLI', () => {
     [['-', '10', '4'], '6'],
     [['x', '45', '2'], '90'],
     [['/', '20', '5'], '4'],
+    [['modulo', '10', '3'], '1'],
+    [['modulo', '5', '2'], '1'],
+    [['%', '10', '3'], '1'],
+    [['power', '2', '3'], '8'],
+    [['power', '2', '-2'], '0.25'],
+    [['sqrt', '16'], '4'],
+    [['sqrt', '25'], '5'],
+    [['squareRoot', '0.25'], '0.5'],
   ])('%j -> %s', (args, expected) => {
     const r = run(...args);
     expect(r.status).toBe(0);
@@ -85,5 +141,25 @@ describe('CLI', () => {
 
   test('argumentos insuficientes', () => {
     expect(run('add', '2').status).toBe(1);
+  });
+
+  test.each([
+    [['modulo', '1', '0'], /Divisor zero/],
+    [['modulo', '0', '0'], /Divisor zero/],
+    [['sqrt', '-16'], /negativos/],
+    [['power', 'abc', '3'], /números/],
+    [['sqrt', '-1'], /negativos/],
+    [['sqrt', 'abc'], /números/],
+    [['sqrt'], /Uso:/],
+    [['sqrt', '25', '2'], /Uso:/],
+    [['modulo', '10'], /Uso:/],
+    [['power', '2'], /Uso:/],
+    [['power', '2', '3', '4'], /Uso:/],
+    [['toString', '2', '3'], /Uso:/],
+  ])('%j retorna erro', (args, message) => {
+    const r = run(...args);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(message);
+    expect(r.stdout).toBe('');
   });
 });
